@@ -45,13 +45,14 @@ option(OGGSOUND_INSTALL_DEVEL "Install the C++ headers and library" ON)
 option(OGGSOUND_USE_MOJOAL "Use the bundled mojoAL instead of the system OpenAL" ON)
 
 # Type of EFX backend support
-set(USE_EFX 0 CACHE STRING
+set(USE_EFX AUTO CACHE STRING
        "Specifies whether EFX enhancements are supported
+       AUTO - detect OpenAL Soft headers for system OpenAL
        0 - EFX not supported
        1 - Enable EFX support with Creative OpenAL SDK 1.1
        2 - Enable EFX support with OpenAL Soft SDK"
 )
-set_property(CACHE USE_EFX PROPERTY STRINGS "0" "1" "2")
+set_property(CACHE USE_EFX PROPERTY STRINGS "AUTO" "0" "1" "2")
 
 if(OGGSOUND_USE_MOJOAL)
     # mojoAL is a single-file OpenAL 1.1 implementation built on SDL2.
@@ -75,10 +76,10 @@ if(OGGSOUND_USE_MOJOAL)
     set(OGGSOUND_OPENAL_INCLUDE_DIRS "")
     # mojoAL ships no alext.h and has no EFX support.
     set(HAVE_ALEXT 0)
-    if(USE_EFX)
+    if(USE_EFX AND NOT USE_EFX STREQUAL "AUTO")
         message(WARNING "mojoAL does not support EFX - forcing USE_EFX=0")
-        set(USE_EFX 0 CACHE STRING "" FORCE)
     endif()
+    set(USE_EFX 0)
 else()
     find_package(OpenAL REQUIRED)
 
@@ -86,6 +87,14 @@ else()
     include(CheckIncludeFiles)
     set(CMAKE_REQUIRED_INCLUDES ${OPENAL_INCLUDE_DIR})
     check_include_files(alext.h HAVE_ALEXT)
+    if(USE_EFX STREQUAL "AUTO")
+        check_include_files("al.h;alc.h;efx.h;efx-presets.h" HAVE_OPENAL_SOFT_EFX)
+        if(HAVE_OPENAL_SOFT_EFX AND HAVE_ALEXT)
+            set(USE_EFX 2)
+        else()
+            set(USE_EFX 0)
+        endif()
+    endif()
     unset(CMAKE_REQUIRED_INCLUDES)
 
     set(OGGSOUND_OPENAL_LIBRARIES ${OPENAL_LIBRARY})

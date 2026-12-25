@@ -294,7 +294,8 @@ namespace OgreOggSound
 		 */
 		void setVolume(float gain);
 
-		/// Low-pass cutoff in Hz after enableSourceEffects(). Zero bypasses filtering.
+		/// Low-pass cutoff in Hz after enableSourceEffects(). Zero bypasses
+		/// filtering. EFX approximates the cutoff with high-frequency gain.
 		void setLowPassCutoff(float hz);
 		float getLowPassCutoff() const { return mLowPassCutoff; }
 		/// Linear send to the shared stereo reverb, in [0, 1]. Zero is dry.
