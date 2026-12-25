@@ -4,14 +4,14 @@ build-backend = "scikit_build_core.build"
 
 [project]
 name = "ogre-oggsound"
-version = "14.6.2"
+version = "14.6.5"
 description = "OgreOggSound audio bindings for ogre-python"
 readme = "README.md"
 requires-python = ">=3.12"
 license = { file = "LICENSE" }
 authors = [{ name = "Ian Stangoe" }]
 maintainers = [{ name = "Pavel Rojtberg" }]
-dependencies = ["ogre-python>=14.6.2,<14.7"]
+dependencies = ["ogre-python>=14.6.5,<14.7"]
 classifiers = [
     "Development Status :: 5 - Production/Stable",
     "Intended Audience :: Developers",
