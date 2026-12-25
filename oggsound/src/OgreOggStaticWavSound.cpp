@@ -50,6 +50,9 @@ namespace OgreOggSound
 		)
 		,mAudioName("")
 		,mPreviousOffset(0)
+		,mSampleRate(0)
+		,mChannels(0)
+		,mBitsPerSample(0)
 		{
 			mStream=false;
 			mFormatData.mFormat=0;
@@ -74,28 +77,25 @@ namespace OgreOggSound
 		int				bytesRead=0;
 		ChunkHeader		c;
 
-		// Store stream pointer
-		mAudioStream = fileStream;
-
 		// Store file name
-		mAudioName = mAudioStream->getName();
+		mAudioName = fileStream->getName();
 
 		// Allocate format structure
 		mFormatData.mFormat = OGRE_NEW_T(WaveHeader, Ogre::MEMCATEGORY_GENERAL);
 
 		// Read in "RIFF" chunk descriptor, size, and "WAVE" chunk descriptor (12 bytes)
-		mAudioStream->read(mFormatData.mFormat, 12);
+		fileStream->read(mFormatData.mFormat, 12);
 
 		// Find "fmt " chunk descriptor and size (8 bytes)
-		mAudioStream->read(mFormatData.mFormat->mFMT, 8);
-		while (strncmp(mFormatData.mFormat->mFMT, "fmt ", 4) != 0 && !mAudioStream->eof())
+		fileStream->read(mFormatData.mFormat->mFMT, 8);
+		while (strncmp(mFormatData.mFormat->mFMT, "fmt ", 4) != 0 && !fileStream->eof())
 		{
-			mAudioStream->skip(mFormatData.mFormat->mHeaderSize);
-			mAudioStream->read(mFormatData.mFormat->mFMT, 8);
+			fileStream->skip(mFormatData.mFormat->mHeaderSize);
+			fileStream->read(mFormatData.mFormat->mFMT, 8);
 		}
 
 		// Read rest of WaveHeader
-		mAudioStream->read(&mFormatData.mFormat->mFormatTag, 16);
+		fileStream->read(&mFormatData.mFormat->mFormatTag, 16);
 
 		Ogre::String format;
 		switch(mFormatData.mFormat->mFormatTag)
@@ -159,31 +159,35 @@ namespace OgreOggSound
 			OGRE_EXCEPT(Ogre::Exception::ERR_INTERNAL_ERROR, mAudioName + " - BitsPerSample NOT 8/16, unsupported format!", "OgreOggStaticWavSound::_openImpl()");
 		}
 
+		mSampleRate = mFormatData.mFormat->mSamplesPerSec;
+		mChannels = mFormatData.mFormat->mChannels;
+		mBitsPerSample = mFormatData.mFormat->mBitsPerSample;
+
 		// Calculate extra WAV header info
 		unsigned int extraBytes = mFormatData.mFormat->mHeaderSize - (sizeof(WaveHeader) - 20);
 
 		// If WAVEFORMATEXTENSIBLE read attributes
 		if (mFormatData.mFormat->mFormatTag==0xFFFE)
 		{
-			extraBytes-=static_cast<unsigned int>(mAudioStream->read(&mFormatData.mSamples, 2));
-			extraBytes-=static_cast<unsigned int>(mAudioStream->read(&mFormatData.mChannelMask, 2));
-			extraBytes-=static_cast<unsigned int>(mAudioStream->read(&mFormatData.mSubFormat, 16));
+			extraBytes-=static_cast<unsigned int>(fileStream->read(&mFormatData.mSamples, 2));
+			extraBytes-=static_cast<unsigned int>(fileStream->read(&mFormatData.mChannelMask, 2));
+			extraBytes-=static_cast<unsigned int>(fileStream->read(&mFormatData.mSubFormat, 16));
 		}
 
 		// Skip
-		mAudioStream->skip(extraBytes);
+		fileStream->skip(extraBytes);
 
 		do
 		{
 			// Read in chunk header
-			mAudioStream->read(&c, sizeof(ChunkHeader));
+			fileStream->read(&c, sizeof(ChunkHeader));
 
 			// 'data' chunk...
 			//if ( c.chunkID[0]=='d' && c.chunkID[1]=='a' && c.chunkID[2]=='t' && c.chunkID[3]=='a' )
 			if ( strncmp(c.chunkID, "data", 4) == 0 )
 			{
 				// Store byte offset of start of audio data
-				mAudioOffset = static_cast<unsigned int>(mAudioStream->tell());
+				mAudioOffset = static_cast<unsigned int>(fileStream->tell());
 
 				// Check data size
 				int fileCheck = c.length % mFormatData.mFormat->mBlockAlign;
@@ -195,20 +199,20 @@ namespace OgreOggSound
 				sound_buffer = OGRE_ALLOC_T(char, mAudioEnd-mAudioOffset, Ogre::MEMCATEGORY_GENERAL);
 
 				// Read entire sound data
-				bytesRead = static_cast<int>(mAudioStream->read(sound_buffer, mAudioEnd-mAudioOffset));
+				bytesRead = static_cast<int>(fileStream->read(sound_buffer, mAudioEnd-mAudioOffset));
 
 				// Jump out
 				break;
 			}
 			// Skip unsupported chunk...
 			else {
-				if( (mAudioStream->tell() / sizeof(ChunkHeader)) % 100000 == 0)
+				if( (fileStream->tell() / sizeof(ChunkHeader)) % 100000 == 0)
 					Ogre::LogManager::getSingleton().logMessage("OgreOggStaticWavSound::_openImpl() - Looking for 'data' chunk in: " + fileStream->getName());
 
-				mAudioStream->skip(c.length);
+				fileStream->skip(c.length);
 			}
 		}
-		while ( mAudioStream->eof() || ( strncmp(c.chunkID, "data", 4) != 0 ));
+		while ( fileStream->eof() || ( strncmp(c.chunkID, "data", 4) != 0 ));
 
 		// Create OpenAL buffer
 		alGetError();
@@ -255,6 +259,9 @@ namespace OgreOggSound
 
 		// Set buffer
 		_setSharedProperties(buffer);
+		mSampleRate = buffer->mSampleRate;
+		mChannels = buffer->mChannels;
+		mBitsPerSample = buffer->mBitsPerSample;
 
 		// Filename
 		mAudioName = fName;

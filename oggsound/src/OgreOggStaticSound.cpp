@@ -30,7 +30,7 @@
 
 #include "OgreOggStaticSound.h"
 #include <string>
-#include <iostream>
+#include <memory>
 #include "OgreOggSound.h"
 #include "stb_vorbis.h"
 
@@ -48,7 +48,6 @@ namespace OgreOggSound
 		, scnMgr, id, objMemMgr, renderQueueId
 		#endif
 	)
-	,mOggStream(nullptr)
 	,mSampleRate(0)
 	,mChannels(0)
 	,mPreviousOffset(0)
@@ -64,38 +63,34 @@ namespace OgreOggSound
 		if ( mSoundListener ) mSoundListener->soundDestroyed(this);
 
 		_release();
-		mBufferData.clear();
 	}
 	/*/////////////////////////////////////////////////////////////////*/
 	void OgreOggStaticSound::_openImpl(Ogre::DataStreamPtr& fileStream)
 	{
-		// Store stream pointer
-		mAudioStream = fileStream;
-
-		// Store file name
-		mAudioName = mAudioStream->getName();
-
-		// stb_vorbis has no custom IO callbacks; give it the whole stream.
-		_readAll(mAudioStream, mOggData);
+		mAudioName = fileStream->getName();
+		// Static playback only needs the OpenAL buffer after upload.
+		std::vector<unsigned char> compressed;
+		_readAll(fileStream, compressed);
 		int error = 0;
-		mOggStream = stb_vorbis_open_memory(mOggData.data(), static_cast<int>(mOggData.size()), &error, nullptr);
-		if ( !mOggStream )
+		std::unique_ptr<stb_vorbis, decltype(&stb_vorbis_close)> decoder(
+			stb_vorbis_open_memory(compressed.data(), static_cast<int>(compressed.size()), &error, nullptr),
+			stb_vorbis_close);
+		if (!decoder)
 		{
-			mOggData.clear();
 			OGRE_EXCEPT(Ogre::Exception::ERR_FILE_NOT_FOUND, "Could not open Ogg stream (stb_vorbis error " +
 				Ogre::StringConverter::toString(error) + ").", "OgreOggStaticSound::_openImpl()");
 			return;
 		}
 
-		const stb_vorbis_info info = stb_vorbis_get_info(mOggStream);
+		const stb_vorbis_info info = stb_vorbis_get_info(decoder.get());
 		mSampleRate = info.sample_rate;
 		mChannels = info.channels;
 
 		// Get playtime in secs
-		mPlayTime = static_cast<float>(stb_vorbis_stream_length_in_seconds(mOggStream));
+		mPlayTime = static_cast<float>(stb_vorbis_stream_length_in_seconds(decoder.get()));
 
 		const unsigned int bitrate = mPlayTime > 0.f
-			? static_cast<unsigned int>((mOggData.size() * 8.f) / mPlayTime)
+			? static_cast<unsigned int>((compressed.size() * 8.f) / mPlayTime)
 			: 0;
 
 		Ogre::LogManager::getSingleton().logMessage("Sound '" + mAudioName + "': Loading OGG - " +
@@ -106,34 +101,21 @@ namespace OgreOggSound
 		// Check format support
 		if (!_queryBufferInfo())
 		{
-			stb_vorbis_close(mOggStream);
-			mOggStream = nullptr;
-			mOggData.clear();
 			OGRE_EXCEPT(Ogre::Exception::ERR_INTERNAL_ERROR, "Format NOT supported!", "OgreOggStaticSound::_openImpl()");
 		}
 
-		alGenBuffers(1, &(*mBuffers)[0]);
-
-		char* data;
-		int sizeRead = 0;
-
-		data = OGRE_ALLOC_T(char, mBufferSize, Ogre::MEMCATEGORY_GENERAL);
-		do
+		std::vector<short> pcm;
+		pcm.reserve(static_cast<size_t>(stb_vorbis_stream_length_in_samples(decoder.get())) * mChannels);
+		std::vector<short> chunk(mBufferSize / sizeof(short));
+		while (int frames = stb_vorbis_get_samples_short_interleaved(
+			decoder.get(), mChannels, chunk.data(), static_cast<int>(chunk.size())))
 		{
-			const int frames = stb_vorbis_get_samples_short_interleaved(
-				mOggStream, mChannels, reinterpret_cast<short*>(data),
-				static_cast<int>(mBufferSize / sizeof(short)));
-			sizeRead = frames * mChannels * static_cast<int>(sizeof(short));
-			if (sizeRead > 0)
-				mBufferData.insert(mBufferData.end(), data, data + sizeRead);
+			pcm.insert(pcm.end(), chunk.begin(), chunk.begin() + frames * mChannels);
 		}
-		while(sizeRead > 0);
-		OGRE_FREE(data, Ogre::MEMCATEGORY_GENERAL);
+		if (pcm.empty())
+			OGRE_EXCEPT(Ogre::Exception::ERR_INTERNAL_ERROR, "No audio data.", "OgreOggStaticSound::_openImpl()");
 
-		// Static sounds keep the decoded PCM only.
-		stb_vorbis_close(mOggStream);
-		mOggStream = nullptr;
-		mOggData.clear();
+		alGenBuffers(1, &(*mBuffers)[0]);
 
 #if OGGSOUND_HAVE_EFX == 1
 		// Upload to XRAM buffers if available
@@ -142,7 +124,7 @@ namespace OgreOggSound
 #endif
 
 		alGetError();
-		alBufferData((*mBuffers)[0], mFormat, &mBufferData[0], static_cast<ALsizei>(mBufferData.size()), mSampleRate);
+		alBufferData((*mBuffers)[0], mFormat, pcm.data(), static_cast<ALsizei>(pcm.size() * sizeof(short)), mSampleRate);
 		if ( alGetError()!=AL_NO_ERROR )
 		{
 			OGRE_EXCEPT(Ogre::Exception::ERR_INTERNAL_ERROR, "Unable to load audio data into buffer.", "OgreOggStaticSound::_openImpl()");
@@ -162,6 +144,8 @@ namespace OgreOggSound
 
 		// Set buffer
 		_setSharedProperties(buffer);
+		mSampleRate = buffer->mSampleRate;
+		mChannels = buffer->mChannels;
 
 		// Filename
 		mAudioName = fName;
@@ -174,12 +158,6 @@ namespace OgreOggSound
 	{
 		setSource(AL_NONE);
 		OgreOggSoundManager::getSingleton()._releaseSharedBuffer(mAudioName, (*mBuffers)[0]);
-		if ( mOggStream )
-		{
-			stb_vorbis_close(mOggStream);
-			mOggStream = nullptr;
-		}
-		mOggData.clear();
 		mPlayPosChanged = false;
 		mPlayPos = 0.f;
 	}

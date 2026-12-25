@@ -162,12 +162,9 @@ namespace OgreOggSound
 		/**
 		 * Ogg file variables
 		 */
-		stb_vorbis*		mOggStream;			// Ogg Vorbis decoder
 		unsigned int	mSampleRate;		// Sample rate of the Ogg stream
 		int				mChannels;			// Number of channels of the Ogg stream
-		std::vector<unsigned char> mOggData;	// Compressed Ogg data (owned by the decoder)
 		Ogre::String	mAudioName;			// Name of audio file stream (Used with shared buffers)
-		std::vector<char> mBufferData;		// Sound data buffer
 		ALint mPreviousOffset;				// Current play position
 
 		friend class OgreOggSoundManager;	
