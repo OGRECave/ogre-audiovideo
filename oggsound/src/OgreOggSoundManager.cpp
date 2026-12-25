@@ -2725,7 +2725,9 @@ namespace OgreOggSound
 	{
 		if ( !sound ) return;
 
-		// Get SceneManager
+		// Release queued output and return the source before the derived
+		// destructor detaches it and loses the handle.
+		_releaseSoundSource(sound);
 		Ogre::SceneManager* s = sound->_getManager();
 		s->destroyMovableObject(sound);
 	}
