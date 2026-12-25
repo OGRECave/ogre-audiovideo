@@ -10,7 +10,7 @@ permissions:
 
 env:
   # Single source of truth for the upstream OGRE version.
-  OGRE_TAG: v14.6.2
+  OGRE_TAG: v14.6.5
 
 jobs:
   linux:
@@ -25,16 +25,22 @@ jobs:
         run: docker build -f SDK/Dockerfile --build-arg OGRE_TAG="${OGRE_TAG}" -t pypi .
       - name: Build wheel
         run: |
-          docker run --rm -e PYVER=${{ matrix.pyver }} -v "$PWD:/workspace" pypi
-          f=$(ls ogre_oggsound-*.whl)
-          mv "$f" "${f/linux/manylinux_2_28}"
+          # Both libraries come from ogre-python. A private copy of OgreMain
+          # would give the extension a different Root singleton.
+          docker run --rm -e PYVER=${{ matrix.pyver }} -v "$PWD:/workspace" pypi bash -ec '
+            PATH="/opt/python/$PYVER/bin:$PATH"
+            pip wheel . --no-deps --verbose -w wheelhouse
+            auditwheel repair --plat manylinux_2_28_x86_64 \
+              --exclude libOgreMain.so.14.6 --exclude libSDL2-2.0.so.0 \
+              -w /workspace wheelhouse/*.whl
+          '
       - name: Test wheel
         run: |
           docker run --rm \
             -e PYVER=${{ matrix.pyver }} \
             -e OGRE_TAG="${OGRE_TAG}" \
             -v "$PWD:/workspace" \
-            pypi bash -c '
+            pypi bash -ec '
               PATH="/opt/python/$PYVER/bin:$PATH"
               pip install "ogre-python==${OGRE_TAG#v}"
               pip install --no-deps /workspace/*.whl
