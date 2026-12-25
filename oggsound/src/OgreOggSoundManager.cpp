@@ -33,6 +33,7 @@
 #include "OgreOggSound.h"
 
 #include <algorithm>
+#include <cmath>
 #include <string>
 #include <sstream>
 
@@ -316,10 +317,11 @@ namespace OgreOggSound
 
 #if OGGSOUND_HAVE_EFX
 		ALint attribs[3] = {ALC_MAX_AUXILIARY_SENDS, 4, 0};
-		mContext = alcCreateContext(mDevice, attribs);
-#else
-		mContext = alcCreateContext(mDevice, nullptr);
+		if (alcIsExtensionPresent(mDevice, "ALC_EXT_EFX"))
+			mContext = alcCreateContext(mDevice, attribs);
 #endif
+		if (!mContext)
+			mContext = alcCreateContext(mDevice, nullptr);
 		if (!mContext)
 		{
 			OGRE_LOG_ERROR("OgreOggSoundManager::init() - Unable to create a context");
@@ -1180,6 +1182,35 @@ namespace OgreOggSound
 		// sounds are loaded so a later filter change can remain seamless.
 		if (!mSoundMap.empty()) return false;
 		mSourceEffectsEnabled = mPlayback->enableEffects();
+#elif OGGSOUND_HAVE_EFX
+		if (!mEFXSupport || !mNumSendsPerSource || !mNumEffectSlots) return false;
+
+		// Probe the actual types. Filter and effect enums overlap, so a
+		// successful filter lookup alone cannot establish reverb support.
+		ALuint effect = AL_EFFECT_NULL;
+		alGetError();
+		alGenFilters(1, &mSourceFilter);
+		if (mSourceFilter) alFilteri(mSourceFilter, AL_FILTER_TYPE, AL_FILTER_LOWPASS);
+		alGenEffects(1, &effect);
+		if (effect)
+		{
+			alEffecti(effect, AL_EFFECT_TYPE, AL_EFFECT_REVERB);
+			alEffectf(effect, AL_REVERB_DECAY_TIME, 1.1f);
+			alEffectf(effect, AL_REVERB_GAIN, 1.f);
+		}
+		alGenAuxiliaryEffectSlots(1, &mSourceReverbSlot);
+		if (mSourceReverbSlot)
+			alAuxiliaryEffectSloti(mSourceReverbSlot, AL_EFFECTSLOT_EFFECT, effect);
+		mSourceEffectsEnabled = alGetError() == AL_NO_ERROR && effect && mSourceFilter && mSourceReverbSlot;
+		// EFX copies the effect settings into the slot.
+		if (effect) alDeleteEffects(1, &effect);
+		if (!mSourceEffectsEnabled)
+		{
+			if (mSourceReverbSlot) alDeleteAuxiliaryEffectSlots(1, &mSourceReverbSlot);
+			if (mSourceFilter) alDeleteFilters(1, &mSourceFilter);
+			mSourceReverbSlot = AL_EFFECTSLOT_NULL;
+			mSourceFilter = AL_FILTER_NULL;
+		}
 #endif
 		return mSourceEffectsEnabled;
 	}
@@ -1189,6 +1220,23 @@ namespace OgreOggSound
 		if (!mSourceEffectsEnabled) return;
 #if OGGSOUND_USE_MOJOAL
 		mPlayback->effects(source, cutoff, send);
+#elif OGGSOUND_HAVE_EFX
+#if OGGSOUND_THREADED
+		OGRE_WQ_LOCK_MUTEX(mMutex);
+#endif
+		// EFX copies filter parameters on attachment. Reuse one filter to
+		// set independent direct and wet paths, including on pooled sources.
+		// Approximate the one-pole response at the 5 kHz HF reference.
+		if (cutoff > 0.f || send > 0.f)
+		{
+			const float hf = cutoff > 0.f ? cutoff / std::hypot(cutoff, 5000.f) : 1.f;
+			alFilterf(mSourceFilter, AL_LOWPASS_GAINHF, hf);
+		}
+		if (cutoff > 0.f) alFilterf(mSourceFilter, AL_LOWPASS_GAIN, 1.f);
+		alSourcei(source, AL_DIRECT_FILTER, cutoff > 0.f ? mSourceFilter : AL_FILTER_NULL);
+		if (send > 0.f) alFilterf(mSourceFilter, AL_LOWPASS_GAIN, send);
+		alSource3i(source, AL_AUXILIARY_SEND_FILTER, send > 0.f ? mSourceReverbSlot : AL_EFFECTSLOT_NULL,
+		           0, send > 0.f ? mSourceFilter : AL_FILTER_NULL);
 #endif
 	}
 
@@ -2905,6 +2953,8 @@ namespace OgreOggSound
 		mSources.clear();
 
 #if OGGSOUND_HAVE_EFX
+		if (mSourceReverbSlot) alDeleteAuxiliaryEffectSlots(1, &mSourceReverbSlot);
+		if (mSourceFilter) alDeleteFilters(1, &mSourceFilter);
 		// clear EFX effect lists
 		if ( !mFilterList.empty() )
 		{

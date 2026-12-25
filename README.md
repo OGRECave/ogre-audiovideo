@@ -149,4 +149,10 @@ ignored. If enablement returns false, playback continues without effects.
   one input copy per shared buffer and the current decoder chunks for
   streams. Longer static Vorbis tracks keep the compressed input when
   smaller and expand it on first use of an effect.
-* System OpenAL builds continue with dry playback.
+* System OpenAL builds detect OpenAL Soft EFX headers by default
+  (`-DOGGSOUND_USE_MOJOAL=OFF -DUSE_EFX=AUTO`). Use `-DUSE_EFX=0` to opt out.
+  Enabling effects requires a working low-pass filter, reverb, a free slot
+  and at least one auxiliary send. It takes over the direct filter and send
+  0 on each source. Keep custom routing on other sends. EFX approximates the
+  cutoff with high-frequency gain using a 5 kHz reference. The driver
+  determines the transition and reverb sound.

@@ -417,7 +417,8 @@ namespace OgreOggSound
 		Ogre::String getResourceGroupName() const;
 
 		/** Enable per-sound low-pass and shared reverb after init(), before loading sounds.
-		    Returns false when unavailable.
+		    Returns false when unavailable. On EFX this reserves one effect slot
+		    and takes over the direct filter and auxiliary send 0 on each source.
 		 */
 		bool enableSourceEffects();
 #if OGGSOUND_HAVE_EFX
@@ -1052,6 +1053,8 @@ namespace OgreOggSound
 #if OGGSOUND_HAVE_EFX
 		/**	EFX Support
 		*/
+		ALuint mSourceReverbSlot = AL_EFFECTSLOT_NULL;
+		ALuint mSourceFilter = AL_FILTER_NULL;
 		bool mEFXSupport;						// EFX present flag
 
 		// Effect objects
