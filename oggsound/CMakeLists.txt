@@ -20,6 +20,7 @@ set (HEADER_FILES
 set (SOURCE_FILES
 	src/OgreOggISound.cpp
     src/OgreOggListener.cpp
+    src/OgreOggPlayback.cpp
     src/OgreOggSoundFactory.cpp
     src/OgreOggSoundManager.cpp
     src/OgreOggSoundRoot.cpp

@@ -29,6 +29,7 @@
 */
 
 #include "OgreOggSoundManager.h"
+#include "OgreOggPlayback.h"
 #include "OgreOggSound.h"
 
 #include <algorithm>
@@ -66,7 +67,8 @@ namespace OgreOggSound
 
 	/*/////////////////////////////////////////////////////////////////*/
 	OgreOggSoundManager::OgreOggSoundManager() :
-		mOrigVolume(1.f)
+		mPlayback(new Playback)
+		,mOrigVolume(1.f)
 		,mDevice(0)
 		,mContext(0)
 		,mListener(0)
@@ -199,6 +201,7 @@ namespace OgreOggSound
 		}
 
 		_releaseAll();
+		mPlayback.reset();
 
 		if ( mRecorder ) { OGRE_DELETE_T(mRecorder, OgreOggSoundRecord, Ogre::MEMCATEGORY_GENERAL); mRecorder=0; }
 
@@ -813,7 +816,7 @@ namespace OgreOggSound
 		}
 
 		alGetError();
-		alSourcePlayv(static_cast<ALsizei>(sources.size()), sources.data());
+		mPlayback->play(static_cast<ALsizei>(sources.size()), sources.data());
 		if (alGetError() != AL_NO_ERROR)
 		{
 			for (auto* sound : pending)
@@ -2548,7 +2551,7 @@ namespace OgreOggSound
 		while (b != mSharedBuffers.end())
 		{
 			if ( b->second->mRefCount>0 )
-				alDeleteBuffers(1, &b->second->mAudioBuffer);
+				mPlayback->destroy(b->second->mAudioBuffer);
 			OGRE_FREE(b->second, Ogre::MEMCATEGORY_GENERAL);
 			++b;
 		}
@@ -3065,7 +3068,7 @@ namespace OgreOggSound
 				if ( f->second->mRefCount==0 )
 				{
 					// Delete buffer object
-					alDeleteBuffers(1, &f->second->mAudioBuffer);
+					mPlayback->destroy(f->second->mAudioBuffer);
 
 					// Delete struct
 					OGRE_DELETE_T(f->second, sharedAudioBuffer, Ogre::MEMCATEGORY_GENERAL);

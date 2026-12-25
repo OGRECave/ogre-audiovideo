@@ -29,6 +29,7 @@
 */
 
 #include "OgreOggStreamWavSound.h"
+#include "OgreOggPlayback.h"
 #include <string>
 #include <iostream>
 #include "OgreOggSoundManager.h"
@@ -369,7 +370,7 @@ namespace OgreOggSound
 		for (int i=0; i<NUM_BUFFERS; i++)
 		{													
 			if ((*mBuffers)[i]!=AL_NONE)
-				alDeleteBuffers(1, &(*mBuffers)[i]);
+				_playback().destroy((*mBuffers)[i]);
 		}
 		mPlayPosChanged = false;
 		mPlayPos = 0.f;
@@ -383,7 +384,7 @@ namespace OgreOggSound
 		while ( i<NUM_BUFFERS )
 		{															
 			if ( _stream((*mBuffers)[i]) )
-				alSourceQueueBuffers(mSource, 1, &(*mBuffers)[i++]);
+				_playback().queue(mSource, (*mBuffers)[i++]);
 			else
 				break;
 		}
@@ -446,29 +447,16 @@ namespace OgreOggSound
 				_prebuffer();
 
 				// Play...
-				alSourcePlay(mSource);
+				_playback().play(mSource);
 			}
 		}
 
-		int processed;
-
-		alGetSourcei(mSource, AL_BUFFERS_PROCESSED, &processed);
+		int processed = _playback().processed(mSource);
 
 		while(processed--)
 		{
-			ALuint buffer;
-			ALint size, bits, channels, freq;
-
-			alSourceUnqueueBuffers(mSource, 1, &buffer);
-
-			// Get buffer details
-			alGetBufferi(buffer, AL_SIZE, &size);
-			alGetBufferi(buffer, AL_BITS, &bits);
-			alGetBufferi(buffer, AL_CHANNELS, &channels);
-			alGetBufferi(buffer, AL_FREQUENCY, &freq);    
-
-			// Update offset (in seconds)
-			mLastOffset += ((ALuint)size/channels/(bits/8)) / (ALfloat)freq;
+			ALuint buffer = _playback().unqueue(mSource);
+			mLastOffset += _playback().duration(buffer);
 			if ( mLastOffset>=mPlayTime )
 			{
 				mLastOffset = mLastOffset-mPlayTime;
@@ -482,7 +470,7 @@ namespace OgreOggSound
 
 			if ( _stream(buffer) ) 
 			{
-				alSourceQueueBuffers(mSource, 1, &buffer);
+				_playback().queue(mSource, buffer);
 			}
 		}
 
@@ -600,7 +588,7 @@ namespace OgreOggSound
 
 		alGetError();
 		// Copy buffer data
-		alBufferData(buffer, mFormat, &audioData[0], static_cast<ALsizei>(audioData.size()), mFormatData.mFormat->mSamplesPerSec);
+		_playback().upload(buffer, mFormat, &audioData[0], static_cast<ALsizei>(audioData.size()), mFormatData.mFormat->mSamplesPerSec);
 
 		// Cleanup
 		OGRE_FREE(data, Ogre::MEMCATEGORY_GENERAL);
@@ -610,44 +598,8 @@ namespace OgreOggSound
 	/*/////////////////////////////////////////////////////////////////*/
 	void OgreOggStreamWavSound::_dequeue()
 	{
-		if(mSource == AL_NONE)
-			return;
-
-		int queued=0;
-
-		alGetError();
-
-		/** Check current state
-		@remarks
-			Fix for bug where prebuffering a streamed sound caused a buffer problem
-			resulting in only 1st buffer repeatedly looping. This is because alSourceStop() 
-			doesn't function correctly if the sources state hasn't previously been set!!???
-		*/
-		ALenum state;
-		alGetSourcei(mSource, AL_SOURCE_STATE, &state);
-
-		// Force mSource to change state so the call to alSourceStop() will mark buffers correctly.
-		if (state == AL_INITIAL)
-			alSourcePlay(mSource);
-
-		// Stop source to allow unqueuing
-		alSourceStop(mSource);
-
-		// Get number of buffers queued on source
-		alGetSourcei(mSource, AL_BUFFERS_PROCESSED, &queued);
-
-		// Remove number of buffers from source
-		while (queued--)
-		{
-			ALuint buffer;
-			alSourceUnqueueBuffers(mSource, 1, &buffer);
-
-			// Any problems?
-			if ( alGetError() ) 
-			{
-				OGRE_LOG_ERROR("OgreOggStreamWavSound::_dequeue() - Unable to unqueue buffers");
-			}
-		}
+		if (mSource != AL_NONE)
+			_playback().clear(mSource);
 	}
 	/*/////////////////////////////////////////////////////////////////*/
 	void OgreOggStreamWavSound::_pauseImpl()
@@ -676,7 +628,7 @@ namespace OgreOggSound
 
 		// Play source
 		alGetError();
-		alSourcePlay(mSource);
+		_playback().play(mSource);
 		if ( alGetError() )
 		{
 			OGRE_LOG_ERROR("OgreOggStreamWavSound::_playImpl() - Unable to play sound");
@@ -710,7 +662,7 @@ namespace OgreOggSound
 		if ( !mSource ) return -1.f;
 
 		float time=0.f;
-		alGetSourcef(mSource, AL_SEC_OFFSET, &time);
+		time = _playback().offset(mSource, AL_SEC_OFFSET);
 
 		if ( (mLastOffset+time)>=mPlayTime )
 			return (mLastOffset+time) - mPlayTime;

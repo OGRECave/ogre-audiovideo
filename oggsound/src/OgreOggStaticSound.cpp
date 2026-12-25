@@ -29,6 +29,7 @@
 */
 
 #include "OgreOggStaticSound.h"
+#include "OgreOggPlayback.h"
 #include <string>
 #include <memory>
 #include "OgreOggSound.h"
@@ -124,7 +125,7 @@ namespace OgreOggSound
 #endif
 
 		alGetError();
-		alBufferData((*mBuffers)[0], mFormat, pcm.data(), static_cast<ALsizei>(pcm.size() * sizeof(short)), mSampleRate);
+		_playback().upload((*mBuffers)[0], mFormat, pcm.data(), static_cast<ALsizei>(pcm.size() * sizeof(short)), mSampleRate);
 		if ( alGetError()!=AL_NO_ERROR )
 		{
 			OGRE_EXCEPT(Ogre::Exception::ERR_INTERNAL_ERROR, "Unable to load audio data into buffer.", "OgreOggStaticSound::_openImpl()");
@@ -277,11 +278,7 @@ namespace OgreOggSound
 			// Validity check
 			if ( mSource!=AL_NONE )
 			{
-				// Need to stop sound BEFORE unqueuing
-				alSourceStop(mSource);
-
-				// Unqueue buffer
-				alSourcei(mSource, AL_BUFFER, 0);
+				_playback().clear(mSource);
 			}
 
 			// Attach new source
@@ -321,7 +318,7 @@ namespace OgreOggSound
 		if ( mPlayPosChanged )
 			setPlayPosition(mPlayPos);
 
-		alSourcePlay(mSource);
+		_playback().play(mSource);
 		mState = SS_PLAYING;
 
 		// Notify listener
@@ -335,8 +332,7 @@ namespace OgreOggSound
 
 		if ( mSource==AL_NONE || isStopped() ) return;
 
-		alSourceStop(mSource);
-		alSourceRewind(mSource);
+		_playback().stop(mSource);
 		mState = SS_STOPPED;
 		mPreviousOffset=0;
 
@@ -361,7 +357,7 @@ namespace OgreOggSound
 		// mLoop is applied when a source is attached; no need to warn here.
 		if(mSource != AL_NONE)
 		{
-			alSourcei(mSource, AL_LOOPING, loop);
+			_playback().loop(mSource, loop);
 
 			if ( alGetError() != AL_NO_ERROR )
 				OGRE_LOG_ERROR("OgreOggStaticSound::loop() - Unable to set looping status!");
@@ -389,7 +385,7 @@ namespace OgreOggSound
 			ALint bytes=0;
 
 			// Use byte offset to work out current position
-			alGetSourcei(mSource, AL_BYTE_OFFSET, &bytes);
+			bytes = static_cast<ALint>(_playback().offset(mSource, AL_BYTE_OFFSET));
 
 			// Has the audio looped?
 			if ( mPreviousOffset>bytes )
