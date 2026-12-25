@@ -3282,6 +3282,9 @@ namespace OgreOggSound
 
 			// Copy the shared information into the buffer so it can be passed around to every other sound that needs it.
 			parent->_getSharedProperties(buf->mBuffers, buf->mPlayTime, buf->mFormat);
+			buf->mSampleRate = parent->getSampleRate();
+			buf->mChannels = parent->getChannels();
+			buf->mBitsPerSample = parent->getBitsPerSample();
 
 			// Add to list
 			mSharedBuffers[sName] = buf;

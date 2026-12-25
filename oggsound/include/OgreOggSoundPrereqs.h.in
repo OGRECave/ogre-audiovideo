@@ -117,6 +117,9 @@ namespace OgreOggSound
 			,mFormat(AL_NONE)
 		{ }
 
+		unsigned int mSampleRate = 0;
+		unsigned short mChannels = 0;
+		unsigned int mBitsPerSample = 0;
 		ALuint mAudioBuffer;	/// OpenAL buffer
 		unsigned int mRefCount;	/// Reference counter
 		BufferListPtr mBuffers;	/// The cached common buffers to use between all sounds using this shared audio buffer.
