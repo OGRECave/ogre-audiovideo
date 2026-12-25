@@ -17,6 +17,13 @@ include_directories(
 
 set(CMAKE_SWIG_FLAGS -w401,314 -builtin)
 
+# SWIG 4.5 can emit PEP 484 stubs. With -builtin the proxy module has no
+# Python-level class or function definitions for type checkers to inspect,
+# so the stub is the only source of type information.
+if(SWIG_VERSION VERSION_GREATER_EQUAL "4.5")
+    list(APPEND CMAKE_SWIG_FLAGS -pyi)
+endif()
+
 # newer SWIG versions use the target name directly (CMP0078)
 if(POLICY CMP0078)
     cmake_policy(SET CMP0078 NEW)
@@ -55,3 +62,6 @@ install(TARGETS ${SWIG_MODULE_OggSound_REAL_NAME}
     LIBRARY DESTINATION ${OGGSOUND_PYTHON_INSTALL_DIR}
     RUNTIME DESTINATION ${OGGSOUND_PYTHON_INSTALL_DIR})
 install(FILES ${CMAKE_CURRENT_BINARY_DIR}/OggSound.py DESTINATION ${OGGSOUND_PYTHON_INSTALL_DIR})
+if(SWIG_VERSION VERSION_GREATER_EQUAL "4.5")
+    install(FILES ${CMAKE_CURRENT_BINARY_DIR}/OggSound.pyi DESTINATION ${OGGSOUND_PYTHON_INSTALL_DIR})
+endif()
