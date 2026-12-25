@@ -1171,6 +1171,27 @@ namespace OgreOggSound
 		return mRecordDeviceList;
 	}
 
+	bool OgreOggSoundManager::enableSourceEffects()
+	{
+		if (!mContext) return false;
+		if (mSourceEffectsEnabled) return true;
+#if OGGSOUND_USE_MOJOAL
+		// Native buffers cannot be read back. Start tracking PCM before
+		// sounds are loaded so a later filter change can remain seamless.
+		if (!mSoundMap.empty()) return false;
+		mSourceEffectsEnabled = mPlayback->enableEffects();
+#endif
+		return mSourceEffectsEnabled;
+	}
+
+	void OgreOggSoundManager::_applySourceEffects(ALuint source, float cutoff, float send)
+	{
+		if (!mSourceEffectsEnabled) return;
+#if OGGSOUND_USE_MOJOAL
+		mPlayback->effects(source, cutoff, send);
+#endif
+	}
+
 #if OGGSOUND_HAVE_EFX
 	/*/////////////////////////////////////////////////////////////////*/
 	bool OgreOggSoundManager::isEffectSupported(ALint effectID)

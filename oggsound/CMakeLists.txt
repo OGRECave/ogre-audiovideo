@@ -21,6 +21,7 @@ set (SOURCE_FILES
 	src/OgreOggISound.cpp
     src/OgreOggListener.cpp
     src/OgreOggPlayback.cpp
+    src/OgreOggSoftwareMixer.cpp
     src/OgreOggSoundFactory.cpp
     src/OgreOggSoundManager.cpp
     src/OgreOggSoundRoot.cpp
@@ -121,6 +122,8 @@ target_include_directories(OgreOggSound PUBLIC
     include
     ${OGGSOUND_GENERATED_INCLUDE_DIR}
     ${OGGSOUND_OPENAL_INCLUDE_DIRS})
+find_package(Threads REQUIRED)
+target_link_libraries(OgreOggSound PRIVATE Threads::Threads)
 target_link_libraries(OgreOggSound PUBLIC OgreMain ${OGGSOUND_OPENAL_LIBRARIES} PRIVATE stb_vorbis)
 
 if(OGGSOUND_INSTALL_DEVEL)

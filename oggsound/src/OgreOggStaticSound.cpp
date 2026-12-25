@@ -69,7 +69,7 @@ namespace OgreOggSound
 	void OgreOggStaticSound::_openImpl(Ogre::DataStreamPtr& fileStream)
 	{
 		mAudioName = fileStream->getName();
-		// Static playback only needs the OpenAL buffer after upload.
+		// Decode once for native playback. Software effects can reuse the compressed input.
 		std::vector<unsigned char> compressed;
 		_readAll(fileStream, compressed);
 		int error = 0;
@@ -125,7 +125,7 @@ namespace OgreOggSound
 #endif
 
 		alGetError();
-		_playback().upload((*mBuffers)[0], mFormat, pcm.data(), static_cast<ALsizei>(pcm.size() * sizeof(short)), mSampleRate);
+		_playback().upload((*mBuffers)[0], mFormat, pcm.data(), static_cast<ALsizei>(pcm.size() * sizeof(short)), mSampleRate, &compressed);
 		if ( alGetError()!=AL_NO_ERROR )
 		{
 			OGRE_EXCEPT(Ogre::Exception::ERR_INTERNAL_ERROR, "Unable to load audio data into buffer.", "OgreOggStaticSound::_openImpl()");

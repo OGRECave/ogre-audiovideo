@@ -118,3 +118,35 @@ groups that exceed the available free and stopped sources. It never queues
 individual layers or interrupts another playing sound. A protected sound
 keeps its source while playing or paused. Stopping makes it reusable.
 
+## Per-sound filtering and reverb
+
+After a successful `manager.init(...)`, enable effects once before loading sounds.
+The same calls work from C++ and Python.
+
+```python
+effects = manager.enableSourceEffects()
+sound = manager.createSound("rain", "rain.ogg", False, True, False, scene, True)
+if effects:
+    sound.setLowPassCutoff(3000.0)
+    sound.setReverbSend(0.2)
+sound.play()
+```
+
+The cutoff is in Hz and the send is a linear gain from 0 to 1. Both default
+to zero, which bypasses the filter and leaves the sound dry. You can change
+either during playback. Each sound retains its settings when a source is
+reassigned. The getters return the requested values. Invalid values are
+ignored. If enablement returns false, playback continues without effects.
+
+* With bundled mojoAL, OgreOggSound runs a one-pole filter per affected
+  source and one shared stereo reverb. A worker feeds ordinary OpenAL
+  buffers at 48 kHz. Dry voices keep their native playback path. The
+  reverb uses a separate source outside the requested voice pool.
+  Live changes ramp over 10 ms after up to two queued blocks (about 43 ms).
+  Cutoffs at or above 24 kHz bypass the filter.
+* OpenAL cannot read back uploaded samples. Enabling software effects
+  after creating sounds returns false. When enabled, OgreOggSound keeps
+  one input copy per shared buffer and the current decoder chunks for
+  streams. Longer static Vorbis tracks keep the compressed input when
+  smaller and expand it on first use of an effect.
+* System OpenAL builds continue with dry playback.
