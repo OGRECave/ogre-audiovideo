@@ -442,6 +442,10 @@ namespace OgreOggSound
 				Priority (between 0..255)
 		 */
 		inline void setPriority(Ogre::uint8 priority) { mPriority=priority; }
+
+		/// Prevent source stealing while playing or paused. Stopping allows reuse.
+		void setSourceProtected(bool protect) { mSourceProtected = protect; }
+		bool isSourceProtected() const { return mSourceProtected; }
 		/** Adds a time position in a sound as a cue point
 		@remarks
 			Allows the setting of a 'jump-to' point within an audio file.
@@ -680,6 +684,7 @@ namespace OgreOggSound
 		/** Sound properties 
 		 */
 		ALuint mSource;					// OpenAL Source
+		bool mSourceProtected = false;
 		Ogre::uint8 mPriority;			// Priority assigned to source 
 		Ogre::Vector3 mVelocity;		// 3D velocity
 		float mGain;					// Current volume

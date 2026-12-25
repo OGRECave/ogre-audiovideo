@@ -187,7 +187,7 @@ namespace OgreOggSound
 		action.mParams = 0;
 		OgreOggSoundManager::getSingletonPtr()->_requestSoundAction(action);
 #else
-		_stopImpl();
+		OgreOggSoundManager::getSingleton()._stopSoundImpl(this);
 #endif
 	}
 	/*/////////////////////////////////////////////////////////////////*/

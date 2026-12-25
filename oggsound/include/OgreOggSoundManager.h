@@ -234,6 +234,13 @@ namespace OgreOggSound
 		/** Gets the current global pitch.
 		 */
 		const float getGlobalPitch() const { return mGlobalPitch; }
+		/** Start distinct, loaded static sounds in a single OpenAL operation.
+			Returns false for an empty or invalid group, already playing sounds,
+			or insufficient free and stopped sources. No partial group is queued.
+			In threaded builds this is synchronous. Finish loading the sounds first.
+		 */
+		bool playTogether(const std::vector<OgreOggISound*>& sounds);
+
 		/** Stops all currently playing sounds.
 		 */
 		void stopAllSounds();
@@ -292,7 +299,7 @@ namespace OgreOggSound
 		@note
 			Internal function - SHOULD NOT BE CALLED BY USER CODE.\n
 		 */
-		bool _requestSoundSource(OgreOggISound* sound=0);
+		bool _requestSoundSource(OgreOggISound* sound=0, bool queueIfBusy=true);
 		/** Release a sounds source.
 		@remarks
 			Releases a specified sounds source object back to the system,
@@ -884,9 +891,11 @@ namespace OgreOggSound
 				Sound to destroy.
 		 */
 		void _removeFromLists(OgreOggISound* sound=0);
+
 		/** Stops all currently playing sounds.
 		 */
 		void _stopAllSoundsImpl();
+		void _stopSoundImpl(OgreOggISound* sound);
 		/** Applys global pitch.
 		 */
 		void _setGlobalPitchImpl();
@@ -1030,11 +1039,6 @@ namespace OgreOggSound
 
 		OgreOggSoundRecord* mRecorder;			// Recorder object
 		RecordDeviceList	mRecordDeviceList;	// List of available capture devices
-
-		//! sorts sound list by distance
-		struct _sortNearToFar;
-		//! sorts sound list by distance
-		struct _sortFarToNear;
 
 #if OGGSOUND_HAVE_EFX
 		/**	EFX Support
