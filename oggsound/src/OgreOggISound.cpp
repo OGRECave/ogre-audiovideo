@@ -29,6 +29,7 @@
 */
 
 #include "OgreOggISound.h"
+#include "OgreOggPlayback.h"
 #include "OgreOggSound.h"
 #include <OgreMovableObject.h>
 
@@ -442,6 +443,11 @@ namespace OgreOggSound
 		return val;
 	}
 	/*/////////////////////////////////////////////////////////////////*/
+	Playback& OgreOggISound::_playback() const
+	{
+		return *OgreOggSoundManager::getSingleton().mPlayback;
+	}
+
 	void OgreOggISound::_initSource()
 	{
 		//'reset' the source properties 		
@@ -539,7 +545,7 @@ namespace OgreOggSound
 			return;
 
 		alSourcePause(mSource);
-		alGetSourcef(mSource, AL_SEC_OFFSET, &mPlayPos);
+		mPlayPos = _playback().offset(mSource, AL_SEC_OFFSET);
 	}
 	/*/////////////////////////////////////////////////////////////////*/
 	void OgreOggISound::_recoverPlayPosition()
@@ -548,7 +554,7 @@ namespace OgreOggSound
 			return;
 
 		alGetError();
-		alSourcef(mSource, AL_SEC_OFFSET, mPlayPos);
+		_playback().seek(mSource, mPlayPos);
 		if (alGetError())
 		{
 			OGRE_LOG_ERROR("OgreOggISound::_recoverPlayPosition() - Unable to set play position");
@@ -576,7 +582,7 @@ namespace OgreOggSound
 		seconds = std::fmod(seconds, mPlayTime);
 
 		alGetError();
-		alSourcef(mSource, AL_SEC_OFFSET, seconds);
+		_playback().seek(mSource, seconds);
 		if (alGetError())
 		{
 			OGRE_LOG_ERROR("OgreOggISound::setPlayPosition() - Error setting play position");
@@ -592,7 +598,7 @@ namespace OgreOggSound
 		// Set offset if source available
 		ALfloat offset=-1.f;
 		alGetError();
-		alGetSourcef(mSource, AL_SEC_OFFSET, &offset);
+		offset = _playback().offset(mSource, AL_SEC_OFFSET);
 		if (alGetError())
 		{
 			OGRE_LOG_ERROR("OgreOggISound::setPlayPosition() - Error getting play position");

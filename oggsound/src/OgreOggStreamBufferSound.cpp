@@ -29,6 +29,7 @@
 */
 
 #include "OgreOggStreamBufferSound.h"
+#include "OgreOggPlayback.h"
 #include <string>
 #include <iostream>
 #include "OgreOggSound.h"
@@ -82,11 +83,9 @@ namespace OgreOggSound
 			// Validity check
 			if ( mSource!=AL_NONE )
 			{
-				// Need to stop sound BEFORE unqueuing
-				alSourceStop(mSource);
-
-				// Unqueue buffer
-				alSourcei(mSource, AL_BUFFER, 0);
+				_playback().clear(mSource);
+				for (ALuint buffer : mAlBuffers) _playback().destroy(buffer);
+				mAlBuffers.clear();
 			}
 
 			// Attach new source
@@ -118,8 +117,8 @@ namespace OgreOggSound
 			
 		ALuint buffID;
 		alGenBuffers(1, &buffID);
-		alBufferData(buffID, mFormat, data, dataLen, mFreq);
-		alSourceQueueBuffers(mSource, 1, &buffID);
+		_playback().upload(buffID, mFormat, data, dataLen, mFreq);
+		_playback().queue(mSource, buffID);
 		mAlBuffers.push_back(buffID);
 		if (start && mState != SS_PLAYING) {
 			play();
@@ -151,7 +150,7 @@ namespace OgreOggSound
 			if ( !OgreOggSoundManager::getSingleton()._requestSoundSource(this) )
 				return;
 
-		alSourcePlay(mSource);
+		_playback().play(mSource);
 		mState = SS_PLAYING;
 
 		// Notify listener
@@ -165,8 +164,7 @@ namespace OgreOggSound
 
 		if ( mSource==AL_NONE || isStopped() ) return;
 
-		alSourceStop(mSource);
-		alSourceRewind(mSource);
+		_playback().stop(mSource);
 		mState = SS_STOPPED;
 
 		// Notify listener
@@ -190,15 +188,12 @@ namespace OgreOggSound
 			return;
 
 		// dequeue processed buffers
-		int processed;
-		alGetSourcei(mSource, AL_BUFFERS_PROCESSED, &processed);
+		int processed = _playback().processed(mSource);
 		while(processed--)
 		{
-			//printf("processed %d / %d\n", processed+1, mAlBuffers.size());
-			ALuint buff = mAlBuffers.front();
+			ALuint buff = _playback().unqueue(mSource);
 			mAlBuffers.pop_front();
-			alSourceUnqueueBuffers(mSource, 1, &buff);
-			alDeleteBuffers(1, &buff);
+			_playback().destroy(buff);
 		}
 
 		ALenum state;

@@ -37,6 +37,7 @@
 #include "LocklessQueue.h"
 
 #include <map>
+#include <memory>
 
 namespace OgreOggSound
 {
@@ -943,6 +944,7 @@ namespace OgreOggSound
 			Queries OpenAL for the supported extentions and lists them with the LogManager.
 		 */
 		void _checkExtensionSupport();
+		std::unique_ptr<Playback> mPlayback;
 #if OGGSOUND_HAVE_EFX
 		/** Checks for EFX hardware support
 		 */

@@ -43,6 +43,7 @@
 
 namespace OgreOggSound
 {
+	class Playback;
 	extern const Ogre::String MOT_OGG_ISOUND;
 
 	//! Action to perform after a fade has completed.
@@ -615,6 +616,7 @@ namespace OgreOggSound
 			Initialises all the source objects states ready for playback.
 		 */
 		void _initSource();
+		Playback& _playback() const;
 		/** Stores the current play position of the sound
 		@remarks
 			Only for static sounds at present so that when re-activated it begins 
