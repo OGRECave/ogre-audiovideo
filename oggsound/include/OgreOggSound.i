@@ -29,4 +29,5 @@
 %include "OgreOggSoundRoot.h"
 %include "OgreOggListener.h"
 %include "OgreOggISound.h"
+%template(SoundList) std::vector<OgreOggSound::OgreOggISound*>;
 %include "OgreOggSoundManager.h"

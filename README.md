@@ -95,3 +95,26 @@ The Theora Video plugin allows referencing theora streams as @ref External-Textu
 * Supports loading videos from material files
 * optional yuv->rgb conversion via shader
   
+
+## Synchronized playback
+
+Load the static OGG or WAV sounds first. Use the same sample rate and aligned
+loop boundaries for layered music. For example, with the Python bindings
+
+```python
+layers = [manager.createSound(name, name + ".ogg", False, True, False, scene, True)
+          for name in ("theme", "percussion")]
+for sound in layers:
+    sound.disable3D(True)
+    sound.setSourceProtected(True)
+layers[1].setVolume(0.0)
+if manager.playTogether(layers):
+    layers[1].setVolume(0.5)
+```
+
+`playTogether` submits all sources in one OpenAL call. It returns false for
+empty groups, duplicates, streams, unloaded or already playing sounds and
+groups that exceed the available free and stopped sources. It never queues
+individual layers or interrupts another playing sound. A protected sound
+keeps its source while playing or paused. Stopping makes it reusable.
+
