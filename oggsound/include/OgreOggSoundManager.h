@@ -415,6 +415,11 @@ namespace OgreOggSound
 		/** Returns user defined search group name
 		 */
 		Ogre::String getResourceGroupName() const;
+
+		/** Enable per-sound low-pass and shared reverb after init(), before loading sounds.
+		    Returns false when unavailable.
+		 */
+		bool enableSourceEffects();
 #if OGGSOUND_HAVE_EFX
 #	if OGGSOUND_HAVE_EFX == 1
 		/** Returns XRAM support status.
@@ -944,7 +949,9 @@ namespace OgreOggSound
 			Queries OpenAL for the supported extentions and lists them with the LogManager.
 		 */
 		void _checkExtensionSupport();
+		void _applySourceEffects(ALuint source, float cutoff, float send);
 		std::unique_ptr<Playback> mPlayback;
+		bool mSourceEffectsEnabled = false;
 #if OGGSOUND_HAVE_EFX
 		/** Checks for EFX hardware support
 		 */

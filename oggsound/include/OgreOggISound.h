@@ -293,6 +293,14 @@ namespace OgreOggSound
 				volume scalar.
 		 */
 		void setVolume(float gain);
+
+		/// Low-pass cutoff in Hz after enableSourceEffects(). Zero bypasses filtering.
+		void setLowPassCutoff(float hz);
+		float getLowPassCutoff() const { return mLowPassCutoff; }
+		/// Linear send to the shared stereo reverb, in [0, 1]. Zero is dry.
+		void setReverbSend(float gain);
+		float getReverbSend() const { return mReverbSend; }
+
 		/** Gets sounds volume
 		@remarks
 			Gets the current gain value.
@@ -616,6 +624,7 @@ namespace OgreOggSound
 			Initialises all the source objects states ready for playback.
 		 */
 		void _initSource();
+		void _updateSourceEffects();
 		Playback& _playback() const;
 		/** Stores the current play position of the sound
 		@remarks
@@ -687,6 +696,8 @@ namespace OgreOggSound
 		 */
 		ALuint mSource;					// OpenAL Source
 		bool mSourceProtected = false;
+		float mLowPassCutoff = 0.f;
+		float mReverbSend = 0.f;
 		Ogre::uint8 mPriority;			// Priority assigned to source 
 		Ogre::Vector3 mVelocity;		// 3D velocity
 		float mGain;					// Current volume

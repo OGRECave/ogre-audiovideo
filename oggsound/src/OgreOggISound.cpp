@@ -32,6 +32,7 @@
 #include "OgreOggPlayback.h"
 #include "OgreOggSound.h"
 #include <OgreMovableObject.h>
+#include <cmath>
 
 namespace OgreOggSound
 {
@@ -448,11 +449,33 @@ namespace OgreOggSound
 		return *OgreOggSoundManager::getSingleton().mPlayback;
 	}
 
+	void OgreOggISound::_updateSourceEffects()
+	{
+		if (mSource != AL_NONE)
+			OgreOggSoundManager::getSingleton()._applySourceEffects(mSource, mLowPassCutoff, mReverbSend);
+	}
+
+	void OgreOggISound::setLowPassCutoff(float hz)
+	{
+		if (!std::isfinite(hz) || hz < 0.f || hz == mLowPassCutoff) return;
+		mLowPassCutoff = hz;
+		_updateSourceEffects();
+	}
+
+	void OgreOggISound::setReverbSend(float gain)
+	{
+		if (!(gain >= 0.f && gain <= 1.f) || gain == mReverbSend) return;
+		mReverbSend = gain;
+		_updateSourceEffects();
+	}
+
 	void OgreOggISound::_initSource()
 	{
 		//'reset' the source properties 		
 		if(mSource != AL_NONE)
 		{
+			// A borrowed source can still have another sound's settings.
+			_updateSourceEffects();
 			alSourcef (mSource, AL_GAIN, mGain);
 			alSourcef (mSource, AL_MAX_GAIN, mMaxGain);
 			alSourcef (mSource, AL_MIN_GAIN, mMinGain);
